@@ -1,0 +1,308 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Heart, 
+  Thermometer, 
+  AlertTriangle, 
+  User, 
+  MapPin, 
+  Phone, 
+  Activity, 
+  Info,
+  ShieldAlert,
+  Settings,
+  XCircle,
+  Bell
+} from 'lucide-react';
+
+// --- Global Constants & Mock Data ---
+const RISK_LEVELS = {
+  LOW: { label: 'ปลอดภัย', color: 'bg-green-500', text: 'text-green-500' },
+  MODERATE: { label: 'เริ่มเสี่ยง', color: 'bg-yellow-500', text: 'text-yellow-500' },
+  HIGH: { label: 'อันตราย', color: 'bg-red-500', text: 'text-red-500' }
+};
+
+const App = () => {
+  // --- States ---
+  const [heartRate, setHeartRate] = useState(75);
+  const [temperature, setTemperature] = useState(37.2);
+  const [riskLevel, setRiskLevel] = useState(RISK_LEVELS.LOW);
+  const [isEmergency, setIsEmergency] = useState(false);
+  const [countdown, setCountdown] = useState(30);
+  const [isSosSent, setIsSosSent] = useState(false);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [isActivityMode, setIsActivityMode] = useState(false);
+  const [location, setLocation] = useState({ lat: 13.7563, lng: 100.5018 }); // Mock Bangkok
+  
+  const timerRef = useRef(null);
+
+  // --- Logic 1: Fall Detection & Impact Simulation ---
+  // จำลองกรณีแรงกระแทก (Magnitude > 3g)
+  const simulateFall = () => {
+    console.log("Detecting impact > 3g...");
+    setIsEmergency(true);
+    setCountdown(30);
+  };
+
+  // --- Logic 2: Emergency Countdown ---
+  useEffect(() => {
+    if (isEmergency && countdown > 0 && !isSosSent) {
+      timerRef.current = setTimeout(() => setCountdown(countdown - 1), 1000);
+    } else if (countdown === 0 && !isSosSent) {
+      sendEmergencySos();
+    }
+    return () => clearTimeout(timerRef.current);
+  }, [isEmergency, countdown, isSosSent]);
+
+  // --- Logic 3: Heart Rate Integration & Thresholds ---
+  useEffect(() => {
+    // จำลองการดึงค่าจาก Smart Watch (HealthKit/Google Fit)
+    const interval = setInterval(() => {
+      const newHr = Math.floor(Math.random() * (180 - 70 + 1)) + 70;
+      setHeartRate(newHr);
+
+      // เงื่อนไขความเสี่ยง: HR > 170 นานต่อเนื่อง (จำลอง)
+      if (newHr > 170) {
+        setRiskLevel(RISK_LEVELS.HIGH);
+      } else if (newHr > 140) {
+        setRiskLevel(RISK_LEVELS.MODERATE);
+      } else {
+        setRiskLevel(RISK_LEVELS.LOW);
+      }
+    }, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // --- Logic 4: Automated SOS Function ---
+  const sendEmergencySos = () => {
+    setIsSosSent(true);
+    console.log("Sending Auto-SMS...");
+    // ในระบบจริงจะใช้ API ส่ง SMS พร้อมพิกัด
+    const message = `緊急! พบผู้ป่วยสงสัยภาวะ Heatstroke\nพิกัด: https://www.google.com/maps?q=${location.lat},${location.lng}\nข้อมูลแพทย์: เลือดกรุ๊ป O, โรคหัวใจ`;
+    // document.execCommand('copy') หรือส่งผ่าน backend
+  };
+
+  const cancelEmergency = () => {
+    setIsEmergency(false);
+    setCountdown(30);
+    clearTimeout(timerRef.current);
+  };
+
+  // --- Components ---
+
+  // 1. Emergency Overlay (หน้าจอวิกฤต)
+  const EmergencyOverlay = () => (
+    <div className="fixed inset-0 z-50 bg-red-600 flex flex-col items-center justify-center p-6 text-white text-center animate-pulse">
+      <ShieldAlert size={100} className="mb-4" />
+      <h1 className="text-4xl font-bold mb-2">ตรวจพบการล้ม!</h1>
+      <p className="text-xl mb-8">ระบบจะส่งสัญญาณ SOS อัตโนมัติใน</p>
+      <div className="text-9xl font-black mb-8">{countdown}</div>
+      <button 
+        onClick={cancelEmergency}
+        className="bg-white text-red-600 px-12 py-6 rounded-full text-3xl font-bold shadow-2xl active:scale-95 transition-transform"
+      >
+        I'M OKAY (ยกเลิก)
+      </button>
+      <div className="mt-8 flex items-center gap-2">
+        <Bell size={24} />
+        <p>ไซเรนกำลังทำงานด้วยระดับเสียงสูงสุด</p>
+      </div>
+    </div>
+  );
+
+  // 2. Rescue Card (หน้าจอกู้ชีพ)
+  const RescueCard = () => (
+    <div className="fixed inset-0 z-50 bg-slate-900 flex flex-col p-6 text-white overflow-y-auto">
+      <div className="bg-red-600 p-4 rounded-xl mb-4 flex items-center gap-3">
+        <AlertTriangle size={32} />
+        <div>
+          <h2 className="font-bold text-xl">ส่งความช่วยเหลือแล้ว</h2>
+          <p className="text-sm">พิกัดของคุณถูกแชร์กับกู้ภัยแล้ว</p>
+        </div>
+      </div>
+
+      <div className="bg-white text-slate-900 rounded-2xl p-6 mb-4">
+        <h3 className="text-red-600 font-bold border-b pb-2 mb-4 text-xl">Digital Medical Tag</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-slate-500 text-sm">กรุ๊ปเลือด</p>
+            <p className="font-bold text-lg">O Rh+</p>
+          </div>
+          <div>
+            <p className="text-slate-500 text-sm">โรคประจำตัว</p>
+            <p className="font-bold text-lg">โรคหัวใจ</p>
+          </div>
+          <div className="col-span-2">
+            <p className="text-slate-500 text-sm">แพ้ยา</p>
+            <p className="font-bold text-lg text-red-500">ยาแอสไพริน</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <button className="w-full bg-blue-600 p-5 rounded-xl flex items-center justify-center gap-3 text-xl font-bold">
+          <Phone /> โทรหาผู้ติดต่อฉุกเฉิน
+        </button>
+        <div className="bg-slate-800 p-4 rounded-xl border border-slate-700">
+          <h4 className="font-bold mb-2 flex items-center gap-2"><Info size={18} /> วิธีปฐมพยาบาลฮีทสโตรก</h4>
+          <ul className="text-sm space-y-2 list-disc ml-4 opacity-90">
+            <li>เคลื่อนย้ายเข้าที่ร่มและเย็น</li>
+            <li>ถอดเสื้อผ้าที่ไม่จำเป็นออก</li>
+            <li>ใช้ผ้าชุบน้ำเย็นประคบตามรักแร้ ขาหนีบ</li>
+            <li>หากยังรู้สึกตัว ให้จิบน้ำเย็น</li>
+          </ul>
+        </div>
+      </div>
+      
+      <button onClick={() => setIsSosSent(false)} className="mt-auto pt-6 text-slate-400 underline">ปิดหน้าจอนี้</button>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-20">
+      {/* สถานะฉุกเฉิน */}
+      {isEmergency && !isSosSent && <EmergencyOverlay />}
+      {isSosSent && <RescueCard />}
+
+      {/* Header */}
+      <header className="bg-white p-4 sticky top-0 shadow-sm z-10 flex justify-between items-center">
+        <div className="flex items-center gap-2">
+          <div className="bg-red-500 p-1.5 rounded-lg">
+            <ShieldAlert color="white" size={20} />
+          </div>
+          <h1 className="font-bold text-lg text-slate-800">HeatSentry</h1>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={simulateFall} className="p-2 bg-slate-100 rounded-full text-slate-400">
+            <AlertTriangle size={20} />
+          </button>
+          <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div> Connected
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="p-4 max-w-md mx-auto">
+        
+        {/* Risk Level Dashboard */}
+        <section className="mb-6">
+          <div className={`rounded-3xl p-6 text-white transition-colors duration-500 shadow-lg ${riskLevel.color}`}>
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <p className="opacity-80 text-sm">ระดับความเสี่ยงปัจจุบัน</p>
+                <h2 className="text-3xl font-black">{riskLevel.label}</h2>
+              </div>
+              <Activity size={32} />
+            </div>
+            <div className="bg-white/20 h-3 rounded-full overflow-hidden">
+              <div 
+                className="bg-white h-full transition-all duration-1000" 
+                style={{ width: riskLevel === RISK_LEVELS.LOW ? '30%' : riskLevel === RISK_LEVELS.MODERATE ? '60%' : '95%' }}
+              ></div>
+            </div>
+            <p className="mt-4 text-xs font-medium">WBGT Index: 31°C | ความร้อนสะสมปานกลาง</p>
+          </div>
+        </section>
+
+        {/* Stats Grid */}
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-center">
+            <Heart className="text-red-500 mb-2" fill="currentColor" />
+            <span className="text-slate-400 text-xs font-bold uppercase">Heart Rate</span>
+            <div className="flex items-baseline gap-1">
+              <span className="text-3xl font-black">{heartRate}</span>
+              <span className="text-xs text-slate-500 font-bold">BPM</span>
+            </div>
+          </div>
+          <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 flex flex-col items-center">
+            <Thermometer className="text-orange-500 mb-2" />
+            <span className="text-slate-400 text-xs font-bold uppercase">Core Temp</span>
+            <div className="flex items-baseline gap-1">
+              <span className="text-3xl font-black">{temperature}</span>
+              <span className="text-xs text-slate-500 font-bold">°C</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Activity Mode Simulation */}
+        <section className="bg-slate-900 rounded-3xl p-6 text-white mb-6">
+          <div className="flex justify-between items-center mb-6">
+            <h3 className="font-bold flex items-center gap-2">
+              <span className="w-2 h-2 bg-red-500 rounded-full animate-ping"></span>
+              Live Tracking
+            </h3>
+            <button 
+              onClick={() => setIsActivityMode(!isActivityMode)}
+              className={`px-4 py-1 rounded-full text-xs font-bold ${isActivityMode ? 'bg-red-500' : 'bg-slate-700'}`}
+            >
+              {isActivityMode ? 'STOP' : 'START RUN'}
+            </button>
+          </div>
+
+          <div className="relative aspect-video bg-slate-800 rounded-2xl mb-6 overflow-hidden flex items-center justify-center">
+            {/* Mock Map Background */}
+            <div className="absolute inset-0 opacity-40 bg-[url('https://api.placeholder.com/400/300')] bg-cover"></div>
+            <div className="relative z-10 flex flex-col items-center">
+              <div className="w-10 h-10 bg-blue-500 rounded-full border-4 border-white shadow-lg animate-bounce flex items-center justify-center">
+                <MapPin size={16} color="white" />
+              </div>
+              <p className="text-[10px] mt-1 bg-slate-900/80 px-2 py-0.5 rounded">จุดปัจจุบันของคุณ</p>
+            </div>
+          </div>
+
+          <button 
+            onClick={() => setIsEmergency(true)}
+            className="w-full bg-red-600 hover:bg-red-700 active:scale-95 transition-all py-5 rounded-2xl font-black text-2xl shadow-xl flex items-center justify-center gap-3"
+          >
+            <ShieldAlert size={30} /> SOS
+          </button>
+        </section>
+
+        {/* Medical ID Preview */}
+        <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 mb-20">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center">
+              <User size={24} className="text-slate-400" />
+            </div>
+            <div>
+              <h4 className="font-bold">Medical ID</h4>
+              <p className="text-xs text-slate-400">ข้อมูลกู้ชีพเบื้องต้น</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            <div className="flex justify-between items-center text-sm border-b pb-2">
+              <span className="text-slate-500">หมู่เลือด</span>
+              <span className="font-bold underline">O Positive</span>
+            </div>
+            <div className="flex justify-between items-center text-sm border-b pb-2">
+              <span className="text-slate-500">ติดต่อฉุกเฉิน</span>
+              <span className="font-bold text-blue-600 underline">คุณสมชาย (ภรรยา)</span>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Bottom Navigation */}
+      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-2 flex justify-around items-center z-10">
+        <button onClick={() => setActiveTab('dashboard')} className={`flex flex-col items-center p-2 ${activeTab === 'dashboard' ? 'text-red-500' : 'text-slate-400'}`}>
+          <Activity size={24} />
+          <span className="text-[10px] font-bold">Monitor</span>
+        </button>
+        <button onClick={() => setActiveTab('history')} className={`flex flex-col items-center p-2 ${activeTab === 'history' ? 'text-red-500' : 'text-slate-400'}`}>
+          <MapPin size={24} />
+          <span className="text-[10px] font-bold">History</span>
+        </button>
+        <button onClick={() => setActiveTab('profile')} className={`flex flex-col items-center p-2 ${activeTab === 'profile' ? 'text-red-500' : 'text-slate-400'}`}>
+          <User size={24} />
+          <span className="text-[10px] font-bold">Profile</span>
+        </button>
+        <button onClick={() => setActiveTab('settings')} className={`flex flex-col items-center p-2 ${activeTab === 'settings' ? 'text-red-500' : 'text-slate-400'}`}>
+          <Settings size={24} />
+          <span className="text-[10px] font-bold">Settings</span>
+        </button>
+      </nav>
+    </div>
+  );
+};
+
+export default App;
